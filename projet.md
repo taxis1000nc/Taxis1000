@@ -101,7 +101,9 @@ Le prix est arrondi à 10 XPF.
 - Les règles d'accès (RLS) sont appliquées **par la base de données**, pas seulement par l'écran :
   - un client ne voit que ses propres courses ;
   - un chauffeur ne voit que les demandes compatibles et ses courses ; il ne peut pas changer son statut actif ni son abonnement ;
-  - le prix est recalculé par le serveur (forfait du chauffeur, majoration nuit/dimanche à l'heure de Nouméa) ;
+  - le prix est recalculé par le serveur (forfait du chauffeur, majoration nuit/dimanche à l'heure de Nouméa) ; un kilométrage plus court que la distance à vol d'oiseau est relevé à cette distance ;
+  - la position GPS d'un chauffeur est dans une table à part (`driver_positions`), lisible seulement par lui et par le dispatch ;
+  - un chauffeur ne peut pas changer lui-même son véhicule, sa plaque, son type de véhicule ni son nom ;
   - accepter, avancer, annuler et attribuer une course passent par des fonctions serveur contrôlées.
 - La clé « publishable » est dans l'application (c'est prévu pour). La clé secrète (`service_role`) ne doit **jamais** y figurer.
 
