@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taxis 1000 – Réservation</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{--y:#f5b800;--dark:#1d1d1f;--bg:#f4f4f6;--card:#fff;--muted:#6b6b73;--ok:#1a8f4c;--bad:#c62828;--blue:#1565c0}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--dark)}
+  header{background:var(--dark);color:#fff;display:flex;align-items:center;gap:16px;padding:10px 16px;flex-wrap:wrap}
+  .logo{font-weight:800;font-size:20px}.logo span{background:var(--y);color:var(--dark);padding:2px 8px;border-radius:6px;margin-left:4px}
+  nav{display:flex;gap:6px;margin-left:auto}
+  nav button{background:transparent;border:1px solid #555;color:#fff;padding:8px 14px;border-radius:20px;cursor:pointer;font-size:14px}
+  nav button.active{background:var(--y);color:var(--dark);border-color:var(--y);font-weight:700}
+  nav .pro{border-style:dashed}.hidden{display:none!important}
+  #who{color:#ddd;font-size:13px;align-self:center}
+  .modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:5000}
+  .modal.open{display:flex}.modal .card{width:min(380px,92vw);margin:0}
+  .seg{display:flex;gap:6px}.seg button{flex:1;padding:10px;border-radius:8px;border:2px solid #e2e2e6;background:#fff;cursor:pointer;font-weight:600}
+  .seg button.on{border-color:var(--y);background:#fff8dc}
+  .warn{background:#fde0e0;color:var(--bad);border-radius:10px;padding:10px 12px;margin-bottom:16px;font-size:14px}
+  main{max-width:1200px;margin:0 auto;padding:16px}
+  .view{display:none}.view.active{display:block}
+  .grid{display:grid;grid-template-columns:380px 1fr;gap:16px}
+  @media(max-width:850px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:16px}
+  h2{margin:0 0 12px;font-size:18px}h3{margin:0 0 8px;font-size:15px}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  input,select{width:100%;padding:10px;border:1px solid #d5d5da;border-radius:8px;font-size:15px;background:#fff}
+  .row{display:flex;gap:8px}.row>*{flex:1}
+  .btn{background:var(--y);border:0;padding:12px 16px;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;width:100%;margin-top:14px}
+  .btn.sm{width:auto;padding:6px 10px;font-size:13px;margin:2px}
+  .btn.dark{background:var(--dark);color:#fff}.btn.red{background:var(--bad);color:#fff}.btn.green{background:var(--ok);color:#fff}.btn.ghost{background:#eee}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  #map{height:560px;border-radius:12px}
+  .leaflet-control-layers{font-size:13px}.leaflet-control-layers input{width:auto;margin:0 6px 0 0}.leaflet-control-layers label{margin:4px 0;color:#222;font-size:13px}
+  .ac{position:relative;display:flex;gap:6px}.ac input{flex:1}
+  .sugg{display:none;position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 6px 18px #0002;z-index:2000;max-height:330px;overflow:auto}
+  .sugg div{padding:8px 10px;cursor:pointer;font-size:14px;border-bottom:1px solid #f2f2f2}.sugg div:hover{background:#fff8dc}
+  .gps{border:1px solid #d5d5da;background:#fff;border-radius:8px;width:44px;cursor:pointer;font-size:18px;flex:0 0 44px}
+  .ainfo{font-size:12.5px;margin-top:5px;display:flex;flex-wrap:wrap;gap:4px}.ainfo span{background:#f1f1f4;border-radius:10px;padding:2px 8px}
+  .rt{border:2px solid #e2e2e6;border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer}.rt.on{border-color:var(--y);background:#fff8dc}
+  .rt .top{display:flex;justify-content:space-between;gap:8px}
+  .rref{display:inline-block;background:#c62828;color:#fff;font-weight:700;font-size:11px;padding:1px 6px;border-radius:4px;margin:3px 4px 0 0}
+  .hn{display:inline-block;background:#fff;border:1px solid #444;border-radius:4px;font-size:10px;font-weight:700;padding:0 3px;white-space:nowrap;cursor:pointer}
+  .qlabel{background:transparent;border:0;box-shadow:none;color:#5b2bb5;font-weight:700;font-size:12px;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+  .qlabel:before{display:none}.zlow .qlabel{display:none}
+  ol.steps{padding-left:22px;font-size:13px;max-height:280px;overflow:auto;margin:6px 0}ol.steps li{margin:3px 0}
+  .pickmode{display:flex;gap:6px;margin-bottom:8px}
+  .pickmode button{flex:1;padding:8px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer}
+  .pickmode button.on{border-color:var(--dark);background:var(--dark);color:#fff}
+  .vehicles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .veh{border:2px solid #e2e2e6;border-radius:10px;padding:8px;text-align:center;cursor:pointer;font-size:13px}
+  .veh.on{border-color:var(--y);background:#fff8dc}.veh b{display:block;font-size:22px}
+  .estimate{background:#fff8dc;border-radius:10px;padding:12px;margin-top:12px;font-size:14px}
+  .estimate .price{font-size:26px;font-weight:800}
+  .offer{display:flex;align-items:center;gap:10px;border:2px solid #e2e2e6;border-radius:10px;padding:10px;margin-bottom:6px;cursor:pointer}
+  .offer.on{border-color:var(--y);background:#fff8dc}.offer .p{margin-left:auto;font-weight:800;white-space:nowrap}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}.chip{padding:8px 12px;border:2px solid #e2e2e6;border-radius:20px;cursor:pointer;font-weight:600;font-size:14px;background:#fff}
+  .chip.on{border-color:var(--y);background:var(--y)}
+  .badge{display:inline-block;padding:3px 8px;border-radius:12px;font-size:12px;font-weight:600}
+  .s-attente{background:#fff3cd;color:#8a6d00}.s-acceptee{background:#dbe9ff;color:var(--blue)}.s-enroute{background:#e3d9ff;color:#5b2bb5}
+  .s-abord{background:#d6f5e3;color:var(--ok)}.s-terminee{background:#e7e7e7;color:#444}.s-annulee{background:#fde0e0;color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid #eee;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
+  .ride{border:1px solid #eee;border-radius:10px;padding:12px;margin-bottom:10px}
+  .ride .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .muted{color:var(--muted);font-size:13px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  @media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .stat b{font-size:24px;display:block}
+  .toggle{display:flex;align-items:center;gap:10px;font-weight:600}
+  .dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--dark);color:#fff;padding:12px 20px;border-radius:10px;display:none;z-index:9999}
+  .empty{color:var(--muted);text-align:center;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">TAXIS<span>1000</span></div>
+  <div class="muted" style="color:#bbb">Nouvelle-Calédonie</div>
+  <nav>
+    <button data-v="client" class="active">🧍 Client</button>
+    <button data-v="chauffeur" class="hidden">🚖 Chauffeur</button>
+    <button data-v="admin" class="hidden">📋 Dispatch</button>
+    <span id="who" class="hidden"></span>
+    <button class="pro" id="proBtn">🔒 Espace pro</button>
+    <button class="pro hidden" id="logoutBtn">Déconnexion</button>
+  </nav>
+</header>
+
+<main>
+<!-- ============ CLIENT ============ -->
+<section id="client" class="view active">
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>Réserver un taxi</h2>
+        <div class="row">
+          <div><label>Nom</label><input id="cName" placeholder="Votre nom"></div>
+          <div><label>Téléphone</label><input id="cPhone" placeholder="ex : 77 12 34"></div>
+        </div>
+        <label>Départ</label>
+        <div class="ac"><input id="cFrom" autocomplete="off" placeholder="Adresse, lieu, parcelle… ex : 12 rue de Sébastopol"><button class="gps" id="gpsBtn" title="Utiliser ma position">◎</button><div class="sugg" id="sFrom"></div></div>
+        <div class="ainfo" id="iFrom"></div>
+        <label>Destination</label>
+        <div class="ac"><input id="cTo" autocomplete="off" placeholder="Adresse, lieu, parcelle…"><div class="sugg" id="sTo"></div></div>
+        <div class="ainfo" id="iTo"></div>
+        <div class="muted" style="margin-top:6px">Adresses officielles (API Localisation de Nouvelle-Calédonie). Vous pouvez aussi cliquer sur la carte ou sur un numéro de maison.</div>
+        <label>Véhicule</label>
+        <div class="vehicles" id="vehicles"></div>
+        <div class="row">
+          <div><label>Passagers</label><select id="cPax"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
+          <div><label>Paiement</label><select id="cPay"><option>Espèces</option><option>Carte bancaire</option><option>Compte entreprise</option></select></div>
+        </div>
+        <div class="row">
+          <div><label>Quand ?</label><select id="cWhen"><option value="now">Maintenant</option><option value="later">Plus tard</option></select></div>
+          <div><label>Date / heure</label><input type="datetime-local" id="cDate" disabled></div>
+        </div>
+        <label>Note pour le chauffeur</label>
+        <input id="cNote" placeholder="ex : bagages, siège enfant…">
+        <label>Choisissez votre chauffeur (chaque prestataire fixe son forfait)</label>
+        <div id="offers"><div class="muted">Choisissez un départ et une destination.</div></div>
+        <div class="estimate" id="estimate">Choisissez un départ et une destination.</div>
+        <button class="btn" id="bookBtn">Confirmer la réservation</button>
+      </div>
+      <div class="card">
+        <h2>Mes courses</h2>
+        <div id="myRides"></div>
+      </div>
+    </div>
+    <div class="card" style="padding:8px">
+      <div class="pickmode"><button id="pmFrom" class="on">📍 Placer le départ</button><button id="pmTo">🏁 Placer la destination</button></div>
+      <div id="map"></div>
+      <div style="padding:10px 6px 4px">
+        <h3>🛣️ Itinéraires (du plus court au plus long)</h3>
+        <div id="routes"><div class="muted">Choisissez un départ et une destination.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CHAUFFEUR ============ -->
+<section id="chauffeur" class="view">
+  <div class="grid">
+    <div class="card">
+      <h2>Espace chauffeur</h2>
+      <div id="dSelectBox"><label>Chauffeur (vue dispatch)</label><select id="dSelect"></select></div>
+      <div id="dHello" style="font-weight:700;font-size:17px"></div>
+      <div style="margin-top:14px" class="toggle">
+        <span class="dot" id="dDot"></span><span id="dStatus"></span>
+        <button class="btn sm dark" id="dToggle" style="margin-left:auto">Changer</button>
+      </div>
+      <div class="muted" id="dInfo" style="margin-top:10px"></div>
+      <div class="stat" style="margin-top:14px;box-shadow:none;background:#fff8dc">
+        <span class="muted">Gains du jour</span><b id="dEarn">0 XPF</b>
+      </div>
+      <h3 style="margin-top:18px">💰 Mon forfait</h3>
+      <div class="muted">Choisissez votre prix de base (minimum <span class="minF"></span>).</div>
+      <div class="chips" id="fChips" style="margin-top:8px"></div>
+      <label>Ou montant personnalisé (XPF)</label>
+      <input type="number" id="fBase" step="100">
+      <div class="row">
+        <div><label>Km inclus dans le forfait</label><input type="number" id="fKm" min="0"></div>
+        <div><label>Prix / km supplémentaire</label><input type="number" id="fSup" min="0" step="10"></div>
+      </div>
+      <div class="muted" style="margin-top:6px">Mettez 0 XPF/km pour un prix fixe quelle que soit la distance.</div>
+      <div class="estimate" id="fPreview"></div>
+      <button class="btn dark" id="fSave">Enregistrer mon forfait</button>
+      <button class="btn ghost" id="dPinBtn">🔑 Changer mon code d'accès</button>
+    </div>
+    <div>
+      <div class="card"><h2>Ma course en cours</h2><div id="dCurrent"></div></div>
+      <div class="card"><h2>Demandes disponibles</h2><div id="dPending"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ADMIN ============ -->
+<section id="admin" class="view">
+  <div class="warn hidden" id="adminWarn">⚠️ Le code dispatch est encore le code par défaut. Changez-le ci-dessous (« Sécurité »).</div>
+  <div class="stats" style="margin-bottom:16px">
+    <div class="stat"><span class="muted">En attente</span><b id="stWait">0</b></div>
+    <div class="stat"><span class="muted">En cours</span><b id="stRun">0</b></div>
+    <div class="stat"><span class="muted">Terminées</span><b id="stDone">0</b></div>
+    <div class="stat"><span class="muted">Chiffre d'affaires</span><b id="stCA">0 XPF</b></div>
+  </div>
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <h2 style="margin:0">Réservations</h2>
+      <select id="fStatus" style="width:auto;margin-left:auto">
+        <option value="">Tous les statuts</option><option>En attente</option><option>Acceptée</option><option>En route</option><option>Client à bord</option><option>Terminée</option><option>Annulée</option>
+      </select>
+    </div>
+    <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Client</th><th>Trajet</th><th>Quand</th><th>Prix</th><th>Statut</th><th>Chauffeur</th><th></th></tr></thead><tbody id="aRides"></tbody></table></div>
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="card">
+      <h2>Chauffeurs</h2>
+      <table><thead><tr><th>Nom</th><th>Véhicule</th><th>Forfait</th><th>Statut</th><th>Accès</th><th></th></tr></thead><tbody id="aDrivers"></tbody></table>
+      <h3 style="margin-top:14px">Ajouter un chauffeur</h3>
+      <div class="row"><input id="nDName" placeholder="Nom"><input id="nDPhone" placeholder="Téléphone"></div>
+      <div class="row" style="margin-top:6px"><input id="nDCar" placeholder="Véhicule (ex : Toyota Corolla)"><input id="nDPlate" placeholder="Immatriculation"></div>
+      <div class="row" style="margin-top:6px"><select id="nDType"></select><input id="nDPin" type="password" inputmode="numeric" placeholder="Code d'accès (4 à 6 chiffres)"></div>
+      <button class="btn dark" id="addDriver">Ajouter</button>
+    </div>
+    <div class="card">
+      <h2>Règles de tarification</h2>
+      <div class="muted">Chaque chauffeur choisit son forfait dans son espace. Ici, vous fixez les règles communes.</div>
+      <div class="row"><div><label>Forfait minimum (XPF)</label><input type="number" id="tMin" min="1000" step="100"></div><div><label>Majoration nuit / dim. (%)</label><input type="number" id="tNight" min="0"></div></div>
+      <label>Forfaits proposés aux chauffeurs (XPF, séparés par des virgules)</label>
+      <input id="tSteps">
+      <button class="btn dark" id="saveTarif">Enregistrer les règles</button>
+      <h3 style="margin-top:18px">🔐 Sécurité</h3>
+      <div class="row"><input id="adOld" type="password" placeholder="Code dispatch actuel"><input id="adNew" type="password" placeholder="Nouveau code (6 caractères min.)"></div>
+      <button class="btn dark" id="adSave">Changer le code dispatch</button>
+      <button class="btn ghost" id="resetAll">Réinitialiser les données de démo</button>
+    </div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+<div class="modal" id="loginModal">
+  <div class="card">
+    <h2>🔒 Espace professionnel</h2>
+    <div class="muted" style="margin-bottom:10px">Réservé aux chauffeurs Taxis 1000 et au dispatch.</div>
+    <div class="seg"><button id="lgDriver" class="on">🚖 Chauffeur</button><button id="lgAdmin">📋 Dispatch</button></div>
+    <div id="lgPhoneBox"><label>Téléphone</label><input id="lgPhone" placeholder="ex : 77 11 22" autocomplete="username"></div>
+    <label>Code d'accès</label><input id="lgCode" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">
+    <div id="lgErr" style="color:var(--bad);font-size:13px;margin-top:8px"></div>
+    <button class="btn" id="lgGo">Se connecter</button>
+    <button class="btn ghost" id="lgCancel">Annuler</button>
+  </div>
+</div>
+
+<script>
+// ---------- Données de référence ----------
+const PLACES = [
+  ["Nouméa – Place des Cocotiers",-22.2758,166.4426],["Nouméa – Baie des Citrons",-22.3033,166.4374],
+  ["Nouméa – Anse Vata",-22.3085,166.4469],["Nouméa – Port Moselle",-22.2722,166.4378],
+  ["Nouméa – Gare maritime",-22.2689,166.4361],["Nouméa – Médipôle (Dumbéa)",-22.2266,166.4618],
+  ["Nouméa – Clinique Kuindo-Magnin",-22.2885,166.4580],["Nouméa – Aérodrome de Magenta",-22.2583,166.4728],
+  ["Nouméa – Centre commercial Kenu-In",-22.2189,166.4777],["Nouméa – Université (Nouville)",-22.2667,166.4157],
+  ["Nouméa – Vallée des Colons",-22.2810,166.4560],["Nouméa – Ducos",-22.2481,166.4473],
+  ["Mont-Dore – Plum",-22.2836,166.6460],["Mont-Dore – Boulari",-22.2400,166.5600],
+  ["Dumbéa – Koutio",-22.2180,166.4720],["Païta – Centre",-22.1340,166.3700],
+  ["Aéroport international de La Tontouta",-22.0146,166.2130],["Bourail – Centre",-21.5675,165.4970],
+  ["Koné – Centre",-21.0580,164.8650]
+];
+const VEH = {std:{n:"Berline",i:"🚕",cap:4},van:{n:"Van 7 pl.",i:"🚐",cap:7},pmr:{n:"PMR",i:"♿",cap:4}};
+const STATUS_CLASS = {"En attente":"s-attente","Acceptée":"s-acceptee","En route":"s-enroute","Client à bord":"s-abord","Terminée":"s-terminee","Annulée":"s-annulee"};
+const DEFAULT = () => ({
+  tarif:{min:1000,night:0,steps:[1000,1500,2000,2500,3000,4000,5000]},
+  drivers:[
+    {id:1,pinHash:"0b810f4bd3275416e32b3d659e7f1bd18d4dcac167566eb289302b37edc33db7",name:"Jean-Marc T.",phone:"77 11 22",car:"Toyota Corolla",plate:"123456 NC",type:"std",online:true,forfait:{base:1000,km:5,sup:150}},
+    {id:2,pinHash:"b2d3dc4eab9eea49a0ad578f0413744edf99f8fe0a64dbd2bf9fa0b4d681137a",name:"Sylvie W.",phone:"78 33 44",car:"Hyundai H1",plate:"234567 NC",type:"van",online:true,forfait:{base:2000,km:8,sup:200}},
+    {id:3,pinHash:"944d088b8ce889cb91a1220964666342e0372ed6b742fd4f7de65a7bcd253a63",name:"Kevin N.",phone:"79 55 66",car:"Peugeot 508",plate:"345678 NC",type:"std",online:false,forfait:{base:1500,km:10,sup:0}},
+    {id:4,pinHash:"441378e3ac6cb516ec9b49d05b46f270bbc2e1da87a170c6c9a1755541ba1e64",name:"Marie-Claire K.",phone:"76 77 88",car:"Renault Kangoo TPMR",plate:"456789 NC",type:"pmr",online:true,forfait:{base:1500,km:6,sup:180}}
+  ],
+  rides:[], nextId:1001, me:{name:"",phone:""},
+  adminHash:"68b7c3911b9814bd91b43855ac81db1851aee3c717c8f1b69bb6fe14e3334729", adminDefault:true
+});
+let DB = JSON.parse(localStorage.getItem("taxis1000")||"null") || DEFAULT();
+function migrate(){ // ajoute les forfaits aux données enregistrées par l'ancienne version
+  if(!DB.tarif||!DB.tarif.steps) DB.tarif=DEFAULT().tarif;
+  DB.drivers.forEach(d=>{ if(!d.forfait) d.forfait={base:DB.tarif.min,km:5,sup:150}; });
+  const seed=DEFAULT(); // codes de démonstration pour les données créées avant l'ajout des accès
+  if(!DB.adminHash){ DB.adminHash=seed.adminHash; DB.adminDefault=true; }
+  DB.drivers.forEach(d=>{ if(d.pinHash===undefined) d.pinHash=seed.drivers.find(x=>x.id===d.id&&x.name===d.name)?.pinHash||null; });
+}
+migrate();
+const save = () => { localStorage.setItem("taxis1000",JSON.stringify(DB)); renderAll(); };
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString("fr-FR")+" XPF";
+const toast = m => { const t=$("toast"); t.textContent=m; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none",2500); };
+
+// ---------- Navigation ----------
+// ---------- Accès : le client voit uniquement l'onglet Client ----------
+// Chauffeur : connexion par téléphone + code. Dispatch : code dispatch (accès à tout).
+let session=JSON.parse(sessionStorage.getItem("taxis1000_session")||"null");
+const ALLOWED={client:()=>true, chauffeur:()=>!!session, admin:()=>session?.role==="admin"};
+function validSession(){
+  if(session?.role==="driver"&&!driverById(session.id)) session=null;
+  if(session) sessionStorage.setItem("taxis1000_session",JSON.stringify(session)); else sessionStorage.removeItem("taxis1000_session");
+}
+function showView(v){
+  if(!ALLOWED[v]?.()) v=session?"chauffeur":"client";
+  document.querySelectorAll("nav button[data-v]").forEach(x=>x.classList.toggle("active",x.dataset.v===v));
+  document.querySelectorAll(".view").forEach(s=>s.classList.toggle("active",s.id===v));
+  if(v==="client") setTimeout(()=>map&&map.invalidateSize(),50);
+}
+function applyAccess(){
+  validSession();
+  const isAdmin=session?.role==="admin", isDriver=session?.role==="driver";
+  document.querySelector('nav [data-v="chauffeur"]').classList.toggle("hidden",!session);
+  document.querySelector('nav [data-v="admin"]').classList.toggle("hidden",!isAdmin);
+  $("proBtn").classList.toggle("hidden",!!session); $("logoutBtn").classList.toggle("hidden",!session);
+  $("who").classList.toggle("hidden",!session);
+  $("who").textContent=isAdmin?"📋 Dispatch":isDriver?"🚖 "+driverById(session.id).name:"";
+  $("dSelectBox").classList.toggle("hidden",!isAdmin); $("dPinBtn").classList.toggle("hidden",!isDriver);
+  if(isDriver) curDriver=session.id;
+  const cur=document.querySelector(".view.active")?.id; showView(cur);
+}
+document.querySelectorAll("nav button[data-v]").forEach(b=>b.onclick=()=>showView(b.dataset.v));
+
+async function hashPin(key,pin){
+  const data=new TextEncoder().encode(`taxis1000|${key}|${pin}`);
+  if(crypto?.subtle){ const h=await crypto.subtle.digest("SHA-256",data); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join(""); }
+  throw new Error("Chiffrement indisponible dans ce navigateur");
+}
+const digits=p=>String(p).replace(/\D/g,"");
+let lgRole="driver";
+function openLogin(){ $("lgErr").textContent=""; $("lgCode").value=""; $("loginModal").classList.add("open"); setTimeout(()=>(lgRole==="driver"?$("lgPhone"):$("lgCode")).focus(),50); }
+function setLgRole(r){ lgRole=r; $("lgDriver").classList.toggle("on",r==="driver"); $("lgAdmin").classList.toggle("on",r==="admin"); $("lgPhoneBox").classList.toggle("hidden",r!=="driver"); }
+$("lgDriver").onclick=()=>setLgRole("driver"); $("lgAdmin").onclick=()=>setLgRole("admin");
+$("proBtn").onclick=openLogin;
+$("lgCancel").onclick=()=>$("loginModal").classList.remove("open");
+$("lgCode").onkeydown=e=>{ if(e.key==="Enter") $("lgGo").click(); };
+$("lgGo").onclick=async()=>{
+  const lock=JSON.parse(localStorage.getItem("taxis1000_lock")||'{"n":0,"until":0}');
+  if(Date.now()<lock.until) return $("lgErr").textContent=`Trop d'essais. Réessayez dans ${Math.ceil((lock.until-Date.now())/60000)} min.`;
+  const code=$("lgCode").value.trim(); let ok=null;
+  try{
+    if(lgRole==="admin"){ if(await hashPin("admin",code)===DB.adminHash) ok={role:"admin"}; }
+    else{
+      const d=DB.drivers.find(d=>digits(d.phone)&&digits(d.phone)===digits($("lgPhone").value));
+      if(d&&d.pinHash&&await hashPin(d.id,code)===d.pinHash) ok={role:"driver",id:d.id};
+    }
+  }catch(e){ return $("lgErr").textContent=e.message; }
+  if(!ok){
+    lock.n++; if(lock.n>=5){ lock.until=Date.now()+5*60000; lock.n=0; }
+    localStorage.setItem("taxis1000_lock",JSON.stringify(lock));
+    return $("lgErr").textContent=lgRole==="admin"?"Code incorrect.":"Téléphone ou code incorrect.";
+  }
+  localStorage.removeItem("taxis1000_lock");
+  session=ok; $("loginModal").classList.remove("open"); applyAccess(); renderAll(); renderForfait();
+  showView(ok.role==="admin"?"admin":"chauffeur"); toast("Connecté ✔");
+};
+$("logoutBtn").onclick=()=>{ session=null; applyAccess(); showView("client"); toast("Déconnecté"); };
+async function askNewPin(label){
+  const p=prompt(label+"\n(4 à 6 chiffres)"); if(p===null) return null;
+  if(!/^\d{4,6}$/.test(p.trim())){ toast("Le code doit contenir 4 à 6 chiffres"); return null; }
+  return p.trim();
+}
+
+// ---------- Calcul du prix ----------
+function distKm(a,b){ // distance à vol d'oiseau × 1.3 pour approximer la route
+  const R=6371,r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lng-a.lng);
+  const h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h))*1.3;
+}
+function isNight(d){ const h=d.getHours(); return h>=19||h<6||d.getDay()===0; }
+// Prix d'une course selon le forfait choisi par le chauffeur :
+// forfait de base (≥ minimum) + km au-delà des km inclus × prix/km sup, puis majoration nuit/dimanche.
+function price(km,d,when){
+  const f=d.forfait, t=DB.tarif;
+  let p=Math.max(t.min,f.base)+Math.max(0,km-f.km)*f.sup;
+  if(isNight(when))p*=1+t.night/100;
+  return Math.round(p/10)*10;
+}
+const fits=(d,veh,pax)=>(d.type===veh||(d.type==="van"&&veh==="std"))&&pax<=VEH[d.type].cap;
+const fmtP=p=>p==null?"Selon chauffeur":fmt(p);
+
+// ---------- Client ----------
+let sel={from:null,to:null,veh:"std"}, pickMode="from";
+const LOC="https://localisation.gouv.nc/api";                                     // API Localisation (Georep)
+const ARC_NOUMEA="https://services6.arcgis.com/dIDU3ttIicDWLftk/arcgis/rest/services/"; // Open data Ville de Nouméa
+const Q_URL=ARC_NOUMEA+"Quartier_OD/FeatureServer/0/query", ADR_URL=ARC_NOUMEA+"GDB_ADRESSE/FeatureServer/0/query";
+const VOIRIE_URL="https://carto.gouv.nc/arcgis/rest/services/voirie/MapServer/3/query";
+const qs=o=>new URLSearchParams(o).toString();
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const cap=s=>s?s.toLowerCase().replace(/(^|[\s'’-])\S/g,m=>m.toUpperCase()).replace(/(?!^)\b(De|Du|Des|La|Le|Les|Et|D|L|Aux|Au|En|Sur)\b(?=[\s'’])/g,w=>w.toLowerCase()):s;
+async function getJSON(u,ms=12000){ const c=new AbortController(), t=setTimeout(()=>c.abort(),ms);
+  try{ const r=await fetch(u,{signal:c.signal}); if(!r.ok) throw new Error(r.status); return await r.json(); } finally{ clearTimeout(t); } }
+const KIND={housenumber:"🏠",street:"🛣️",locality:"📍",municipality:"🏙️",poi:"📍",cadastre:"📐",fav:"⭐",gps:"◎",map:"📌"};
+
+function featToPt(f){
+  const p=f.properties,[lng,lat]=f.geometry.coordinates;
+  if(p._type==="address") return {label:p.label||p.name,lat,lng,kind:p.type,num:p.housenumber||"",rue:p.street||"",commune:p.city};
+  if(p._type==="cadastre") return {label:p.toponym||p.name,lat,lng,kind:"cadastre",commune:cap(p.city),sub:"Parcelle "+p.nic};
+  return {label:p.name,lat,lng,kind:"poi",commune:cap(p.city),sub:p.type};
+}
+async function searchPlaces(q){
+  const favs=PLACES.filter(p=>!q||norm(p[0]).includes(norm(q))).slice(0,q?3:20).map(p=>({label:p[0],lat:p[1],lng:p[2],kind:"fav"}));
+  if(q.length<3) return favs;
+  try{ const d=await getJSON(`${LOC}/search?${qs({q,limit:10,lat:-22.27,lon:166.45})}`); return [...favs,...d.features.map(featToPt)]; }
+  catch(e){ return favs; }
+}
+function setupAC(which){
+  const inp=$(which==="from"?"cFrom":"cTo"), box=$(which==="from"?"sFrom":"sTo"); let items=[],timer,seq=0;
+  const show=async()=>{ const my=++seq; const list=await searchPlaces(inp.value.trim()); if(my!==seq) return; items=list;
+    box.innerHTML=items.length?items.map((it,i)=>`<div data-i="${i}">${KIND[it.kind]||"📍"} <b>${esc(it.label)}</b>${(it.sub||it.commune)?`<span class="muted"> · ${esc([it.sub,it.commune].filter(Boolean).join(" · "))}</span>`:""}</div>`).join(""):`<div class="muted">Aucun résultat</div>`;
+    box.style.display="block"; };
+  inp.oninput=()=>{ clearTimeout(timer); timer=setTimeout(show,250); };
+  inp.onfocus=()=>{ inp.select(); show(); };
+  inp.onblur=()=>setTimeout(()=>{ box.style.display="none"; if(sel[which]) inp.value=sel[which].label; },200);
+  box.onmousedown=e=>{ const d=e.target.closest("[data-i]"); if(!d) return; e.preventDefault(); box.style.display="none"; inp.blur(); setPoint(which,items[+d.dataset.i]); };
+}
+setupAC("from"); setupAC("to");
+$("gpsBtn").onclick=()=>{
+  if(!navigator.geolocation) return toast("Géolocalisation non disponible");
+  toast("Recherche de votre position…");
+  navigator.geolocation.getCurrentPosition(p=>setPoint("from",{label:"Ma position",lat:p.coords.latitude,lng:p.coords.longitude,kind:"gps",generic:true}),
+    ()=>toast("Position refusée ou introuvable"),{enableHighAccuracy:true,timeout:10000});
+};
+
+// Enrichit un point : adresse la plus proche (n° + rue), quartier, commune, numéro de route
+async function enrich(pt){
+  const P={lon:pt.lng,lat:pt.lat};
+  const [adr,quar,poi,voie]=await Promise.allSettled([
+    pt.kind==="housenumber"?null:getJSON(`${LOC}/reverse?${qs({...P,index:"address",limit:1})}`),
+    getJSON(`${Q_URL}?${qs({geometry:`${pt.lng},${pt.lat}`,geometryType:"esriGeometryPoint",inSR:4326,spatialRel:"esriSpatialRelIntersects",outFields:"nom_minuscule",returnGeometry:false,f:"json"})}`),
+    getJSON(`${LOC}/reverse?${qs({...P,index:"poi",limit:10})}`),
+    getJSON(`${VOIRIE_URL}?${qs({geometry:`${pt.lng},${pt.lat}`,geometryType:"esriGeometryPoint",inSR:4326,distance:80,units:"esriSRUnit_Meter",where:"num_route IS NOT NULL AND num_route<>''",outFields:"num_route,nom_usuel",returnGeometry:false,f:"json"})}`)
+  ]);
+  const a=adr.value?.features?.[0]?.properties;
+  if(a&&(a.distance??0)<=80){ pt.num=a.housenumber||""; pt.rue=a.street||a.name; pt.commune=a.city; pt.adresse=a.label; }
+  const q=quar.value?.features?.[0]?.attributes?.nom_minuscule;
+  const pois=poi.value?.features?.map(f=>f.properties)||[];
+  pt.quartier=q||pois.find(p=>/Quartier|Lieu-dit|Tribu|Lotissement/i.test(p.type||""))?.name||pt.quartier||"";
+  if(!pt.commune) pt.commune=cap(pois[0]?.city||"");
+  const v=voie.value?.features?.find(f=>(f.attributes.num_route||"").trim())?.attributes; if(v) pt.route=`${v.num_route.replace(/\./g,"").replace(/^([A-Z]+)(\d)/,"$1 $2")}${v.nom_usuel?" – "+cap(v.nom_usuel):""}`;
+  if(pt.generic) pt.label=pt.adresse||(pt.quartier?`${pt.label} – ${pt.quartier}`:pt.label);
+  pt.loading=false;
+}
+function infoHTML(pt){
+  if(!pt) return "";
+  if(pt.loading) return `<span>⏳ Recherche de l'adresse, du quartier et de la route…</span>`;
+  return [pt.num&&`<span>🏠 N° ${esc(pt.num)}</span>`, pt.rue&&`<span>${esc(pt.rue)}</span>`, pt.quartier&&`<span>🏘️ ${esc(pt.quartier)}</span>`,
+    pt.commune&&`<span>🏙️ ${esc(pt.commune)}</span>`, pt.route&&`<span>🛣️ ${esc(pt.route)}</span>`, pt.sub&&`<span>${esc(pt.sub)}</span>`].filter(Boolean).join("");
+}
+async function setPoint(which,pt){
+  pt={...pt,loading:true}; sel[which]=pt;
+  const inp=$(which==="from"?"cFrom":"cTo"), info=$(which==="from"?"iFrom":"iTo");
+  inp.value=pt.label; info.innerHTML=infoHTML(pt); updateMap();
+  try{ await enrich(pt); }catch(e){ pt.loading=false; }
+  if(sel[which]===pt){ inp.value=pt.label; info.innerHTML=infoHTML(pt); }
+}
+$("cWhen").onchange=e=>{ $("cDate").disabled=e.target.value==="now"; updateEstimate(); };
+$("cDate").onchange=updateEstimate;
+$("vehicles").innerHTML=Object.entries(VEH).map(([k,v])=>`<div class="veh${k==="std"?" on":""}" data-k="${k}"><b>${v.i}</b>${v.n}<div class="muted">${v.cap} pers.</div></div>`).join("");
+document.querySelectorAll(".veh").forEach(el=>el.onclick=()=>{ sel.veh=el.dataset.k; document.querySelectorAll(".veh").forEach(x=>x.classList.toggle("on",x===el)); updateEstimate(); });
+$("pmFrom").onclick=()=>{pickMode="from";$("pmFrom").classList.add("on");$("pmTo").classList.remove("on");};
+$("pmTo").onclick=()=>{pickMode="to";$("pmTo").classList.add("on");$("pmFrom").classList.remove("on");};
+
+function whenDate(){ return $("cWhen").value==="later"&&$("cDate").value?new Date($("cDate").value):new Date(); }
+sel.driver="any";
+function offers(){
+  if(!sel.from||!sel.to) return [];
+  const km=routeKm(), w=whenDate(), pax=+$("cPax").value;
+  return DB.drivers.filter(d=>d.online&&fits(d,sel.veh,pax)).map(d=>({d,p:price(km,d,w)})).sort((a,b)=>a.p-b.p);
+}
+function pickDriver(v){ sel.driver=v; updateEstimate(); }
+function updateEstimate(){
+  const e=$("estimate"), o=$("offers");
+  if(!sel.from||!sel.to){e.innerHTML="Choisissez un départ et une destination.";o.innerHTML="";return;}
+  const km=routeKm(), r=routes[routeSel], min=r?r.min:Math.round(km/40*60+3), list=offers();
+  if(sel.driver!=="any"&&!list.some(x=>x.d.id===sel.driver)) sel.driver="any";
+  const range=list.length?(list[0].p===list.at(-1).p?fmt(list[0].p):`${fmt(list[0].p)} – ${fmt(list.at(-1).p)}`):"";
+  o.innerHTML=list.length?`<div class="offer${sel.driver==="any"?" on":""}" onclick="pickDriver('any')">⚡ <div><b>Premier chauffeur disponible</b><div class="muted">Prix selon le chauffeur qui accepte</div></div><span class="p">${range}</span></div>`+
+    list.map(({d,p})=>`<div class="offer${sel.driver===d.id?" on":""}" onclick="pickDriver(${d.id})">${VEH[d.type].i} <div><b>${d.name}</b><div class="muted">${d.car} · forfait ${fmt(d.forfait.base)} (${d.forfait.km} km inclus${d.forfait.sup?`, puis ${d.forfait.sup} XPF/km`:", prix fixe"})</div></div><span class="p">${fmt(p)}</span></div>`).join("")
+    :`<div class="empty">Aucun chauffeur disponible pour ce véhicule actuellement.</div>`;
+  const chosen=list.find(x=>x.d.id===sel.driver);
+  e.innerHTML=`<div class="price">${chosen?fmt(chosen.p):(range||"—")}</div>${r?"":"≈ "}${km.toFixed(1)} km · ≈ ${min} min · ${VEH[sel.veh].n}${r?` · itinéraire n°${routeSel+1}`:""}${isNight(whenDate())&&DB.tarif.night?" · <b>majoration nuit/dimanche incluse</b>":""}<div class="muted">${chosen?`Forfait de ${chosen.d.name}`:"Le prix final dépend du forfait du chauffeur qui accepte."}</div><div style="margin-top:6px"><a href="${gmaps(sel.from,sel.to)}" target="_blank">🗺️ Voir le trajet sur Google Maps</a></div>`;
+}
+$("cPax").onchange=updateEstimate;
+
+$("bookBtn").onclick=()=>{
+  const name=$("cName").value.trim(), phone=$("cPhone").value.trim();
+  if(!name||!phone) return toast("Indiquez votre nom et téléphone");
+  if(!sel.from||!sel.to) return toast("Choisissez départ et destination");
+  if($("cWhen").value==="later"&&!$("cDate").value) return toast("Choisissez la date et l'heure");
+  const pax=+$("cPax").value; if(pax>VEH[sel.veh].cap) return toast(`Trop de passagers pour un ${VEH[sel.veh].n}`);
+  if(sel.from.loading||sel.to.loading) return toast("Recherche des adresses en cours, patientez une seconde");
+  const km=routeKm(), w=whenDate(), list=offers(), rt=routes[routeSel];
+  if(!list.length) return toast("Aucun chauffeur disponible pour ce véhicule");
+  const chosen=list.find(x=>x.d.id===sel.driver);
+  DB.me={name,phone};
+  DB.rides.unshift({id:DB.nextId++,name,phone,from:sel.from,to:sel.to,veh:sel.veh,pax,pay:$("cPay").value,note:$("cNote").value.trim(),
+    when:w.toISOString(),now:$("cWhen").value==="now",km:+km.toFixed(1),route:rt?{n:routeSel+1,min:rt.min,main:rt.main.slice(0,6),refs:rt.refs}:null,price:chosen?chosen.p:null,requested:chosen?chosen.d.id:null,status:"En attente",driver:null,created:Date.now()});
+  save(); toast(chosen?`Demande envoyée à ${chosen.d.name} ✔`:"Réservation envoyée ✔"); $("cNote").value="";
+};
+function cancelRide(id){ const r=DB.rides.find(r=>r.id===id); if(r&&confirm("Annuler cette course ?")){r.status="Annulée"; if(r.driver)driverById(r.driver).busy=false; save();} }
+
+function renderMyRides(){
+  const mine=DB.rides.filter(r=>DB.me.phone&&r.phone===DB.me.phone);
+  $("myRides").innerHTML=mine.length?mine.map(r=>{
+    const d=r.driver?driverById(r.driver):null;
+    return `<div class="ride"><div class="top"><b>#${r.id}</b><span class="badge ${STATUS_CLASS[r.status]}">${r.status}</span></div>
+      <div>${esc(r.from.label)} → ${esc(r.to.label)}</div>
+      <div class="muted">${r.now?"Immédiat":new Date(r.when).toLocaleString("fr-FR")} · ${fmtP(r.price)} · ${VEH[r.veh].n}</div>
+      ${!d&&r.requested?`<div class="muted">Demande envoyée à ${driverById(r.requested)?.name||"?"}</div>`:""}
+      ${d?`<div style="margin-top:6px">🚖 <b>${d.name}</b> – ${d.car} (${d.plate}) · 📞 ${d.phone}</div>`:""}
+      ${["En attente","Acceptée"].includes(r.status)?`<button class="btn sm red" onclick="cancelRide(${r.id})">Annuler</button>`:""}</div>`;
+  }).join(""):`<div class="empty">Aucune course pour le moment.</div>`;
+}
+
+// ---------- Carte ----------
+let map,mFrom,mTo,routeLayers=[],routes=[],routeSel=0;
+function initMap(){
+  if(typeof L==="undefined"){ $("map").innerHTML='<div class="empty">Carte indisponible (pas de connexion). Utilisez la recherche d\'adresse.</div>'; return; }
+  map=L.map("map").setView([-22.27,166.45],13);
+  // Fonds Georep (Gouvernement de la Nouvelle-Calédonie) : les services sont en Lambert NC (EPSG:3163),
+  // on demande au serveur ArcGIS de les reprojeter en Web Mercator via l'opération "export".
+  const GEOREP="https://carto.gouv.nc/arcgis/rest/services/";
+  const Georep=L.TileLayer.extend({
+    getTileUrl(c){
+      const ts=this.getTileSize(), nw=map.options.crs.project(map.unproject([c.x*ts.x,c.y*ts.y],c.z)), se=map.options.crs.project(map.unproject([(c.x+1)*ts.x,(c.y+1)*ts.y],c.z));
+      return `${GEOREP}${this.options.svc}/MapServer/export?bbox=${nw.x},${se.y},${se.x},${nw.y}&bboxSR=3857&imageSR=3857&size=${ts.x},${ts.y}&format=png32&transparent=true&f=image`;
+    }
+  });
+  const geo=(svc,o={})=>new Georep("",Object.assign({svc,tileSize:512,maxZoom:19,attribution:'© <a href="https://georep.nc" target="_blank">Georep – Gouv. Nouvelle-Calédonie</a>'},o));
+  const bases={
+    "🗺️ Plan Georep":geo("fond_cartographie"),
+    "🛰️ Satellite Georep":geo("fond_imagerie"),
+    "🌍 Plan OpenStreetMap":L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap",maxZoom:19})
+  };
+  const overlays={
+    "🏠 Numéros des maisons (Nouméa, zoom proche)":houseNumbersLayer(),
+    "🏘️ Quartiers de Nouméa":quartiersLayer(),
+    "Noms de lieux (Georep)":geo("toponymes_cache",{zIndex:5}),
+    "Voirie et n° de routes (Georep)":geo("voirie",{zIndex:4,opacity:.8}),
+    "Cadastre (Georep)":geo("plan_parcellaire_informatise",{zIndex:3,opacity:.6})
+  };
+  bases["🗺️ Plan Georep"].addTo(map);
+  overlays["🏠 Numéros des maisons (Nouméa, zoom proche)"].addTo(map);
+  L.control.layers(bases,overlays,{collapsed:true}).addTo(map);
+  map.on("baselayerchange",e=>{ const t=overlays["Noms de lieux (Georep)"]; if(e.name.includes("Satellite")) t.addTo(map); else map.removeLayer(t); });
+  const zc=()=>map.getContainer().classList.toggle("zlow",map.getZoom()<14); map.on("zoomend",zc); zc();
+  map.on("click",e=>{
+    setPoint(pickMode,{label:"Point sur la carte",lat:e.latlng.lat,lng:e.latlng.lng,kind:"map",generic:true});
+    if(pickMode==="from") $("pmTo").click();
+  });
+}
+// Numéros de maisons : adresses officielles de la Ville de Nouméa, chargées pour la zone visible (zoom ≥ 17)
+function houseNumbersLayer(){
+  const g=L.layerGroup(), seen=new Set(); let seq=0;
+  const load=async()=>{
+    if(!map.hasLayer(g)) return;
+    if(map.getZoom()<17){ g.clearLayers(); seen.clear(); return; }
+    const b=map.getBounds(), my=++seq;
+    try{
+      const d=await getJSON(`${ADR_URL}?${qs({geometry:[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].join(","),geometryType:"esriGeometryEnvelope",inSR:4326,outSR:4326,spatialRel:"esriSpatialRelIntersects",outFields:"OBJECTID,num_cour,libvoie,libquar",resultRecordCount:2000,f:"geojson"})}`);
+      if(my!==seq||map.getZoom()<17) return;
+      d.features.forEach(f=>{ const p=f.properties; if(seen.has(p.OBJECTID)) return; seen.add(p.OBJECTID);
+        const [lng,lat]=f.geometry.coordinates, label=`${p.num_cour} ${cap(p.libvoie)}`;
+        L.marker([lat,lng],{icon:L.divIcon({className:"",html:`<span class="hn">${esc(p.num_cour)}</span>`,iconSize:null,iconAnchor:[8,8]})})
+          .bindTooltip(`${esc(label)}<br><span class="muted">${esc(cap(p.libquar))}</span>`)
+          .on("click",()=>{ setPoint(pickMode,{label:label+", Nouméa",lat,lng,kind:"housenumber",num:p.num_cour,rue:cap(p.libvoie),commune:"Nouméa"}); if(pickMode==="from") $("pmTo").click(); })
+          .addTo(g); });
+    }catch(e){}
+  };
+  g.on("add",()=>{ map.on("moveend",load); load(); }); g.on("remove",()=>{ map.off("moveend",load); g.clearLayers(); seen.clear(); });
+  return g;
+}
+// Quartiers officiels de Nouméa (open data Ville de Nouméa)
+function quartiersLayer(){
+  const g=L.geoJSON(null,{style:{color:"#5b2bb5",weight:2,dashArray:"5 5",fillOpacity:.03},interactive:false,
+    onEachFeature:(f,l)=>l.bindTooltip(esc(f.properties.nom_minuscule),{permanent:true,direction:"center",className:"qlabel"})});
+  let loaded=false;
+  g.on("add",async()=>{ if(loaded) return; loaded=true;
+    try{ g.addData(await getJSON(`${Q_URL}?${qs({where:"1=1",outFields:"nom_minuscule",outSR:4326,geometryPrecision:5,maxAllowableOffset:0.00005,f:"geojson"})}`,20000)); }
+    catch(e){ loaded=false; toast("Quartiers indisponibles pour le moment"); } });
+  return g;
+}
+const icon=(c)=>typeof L!=="undefined"&&L.divIcon({html:`<div style="background:${c};width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 4px #0008"></div>`,iconSize:[18,18],className:""});
+function updateMap(){
+  if(map){
+    [mFrom,mTo].forEach(x=>x&&map.removeLayer(x)); mFrom=mTo=null;
+    if(sel.from) mFrom=L.marker([sel.from.lat,sel.from.lng],{icon:icon("#1a8f4c"),zIndexOffset:1000}).addTo(map).bindTooltip("Départ");
+    if(sel.to) mTo=L.marker([sel.to.lat,sel.to.lng],{icon:icon("#c62828"),zIndexOffset:1000}).addTo(map).bindTooltip("Destination");
+    if(!(sel.from&&sel.to)&&(sel.from||sel.to)){ const p=sel.from||sel.to; map.setView([p.lat,p.lng],Math.max(map.getZoom(),15)); }
+  }
+  computeRoutes();
+}
+
+// ---------- Itinéraires (OSRM / OpenStreetMap) ----------
+const OSRM=["https://router.project-osrm.org/route/v1/driving/","https://routing.openstreetmap.de/routed-car/route/v1/driving/"];
+async function osrm(pts,alt){
+  const path=pts.map(p=>`${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(";"), q=`?overview=full&geometries=geojson&steps=true${alt?"&alternatives=3":""}`;
+  for(const b of OSRM){ try{ const d=await getJSON(b+path+q,15000); if(d.code==="Ok") return d.routes; }catch(e){} }
+  return [];
+}
+const routeKm=()=>routes[routeSel]?routes[routeSel].km:(sel.from&&sel.to?distKm(sel.from,sel.to):0);
+const roadLabel=s=>[s.ref,s.name].filter(Boolean).join(" – ");
+function summarize(r){
+  const steps=r.legs.flatMap((l,i,arr)=>l.steps.filter(s=>!(i<arr.length-1&&s.maneuver.type==="arrive")&&!(i>0&&s.maneuver.type==="depart")));
+  const roads=new Map(); steps.forEach(s=>{ const k=roadLabel(s); if(k) roads.set(k,(roads.get(k)||0)+s.distance); });
+  const main=[...roads].filter(([,d])=>d>=Math.min(400,r.distance*.08)).map(([k])=>k);
+  const refs=[...new Set(steps.flatMap(s=>(s.ref||"").split(";")).map(x=>x.trim()).filter(Boolean))];
+  return {km:r.distance/1000,min:Math.max(1,Math.round(r.duration/60)),geom:r.geometry.coordinates.map(([x,y])=>[y,x]),steps,main,refs};
+}
+async function computeRoutes(){
+  const a=sel.from,b=sel.to; routes=[]; routeSel=0; drawRoutes();
+  if(!a||!b){ $("routes").innerHTML='<div class="muted">Choisissez un départ et une destination.</div>'; updateEstimate(); return; }
+  $("routes").innerHTML='<div class="muted">⏳ Calcul des itinéraires…</div>'; updateEstimate();
+  let rs=await osrm([a,b],true);
+  if(rs.length&&rs.length<3){ // on cherche d'autres trajets en passant par des points de part et d'autre
+    const mx=(a.lng+b.lng)/2,my=(a.lat+b.lat)/2,dx=b.lng-a.lng,dy=b.lat-a.lat;
+    const extra=await Promise.all([.2,-.2].map(k=>osrm([a,{lng:mx-dy*k,lat:my+dx*k},b],false)));
+    extra.forEach(x=>x[0]&&rs.push(x[0]));
+  }
+  if(a!==sel.from||b!==sel.to) return; // l'utilisateur a changé de point entre-temps
+  if(!rs.length){ $("routes").innerHTML='<div class="muted">Service d\'itinéraires indisponible : distance estimée à vol d\'oiseau.</div>'; updateEstimate(); return; }
+  rs.sort((x,y)=>x.distance-y.distance);
+  const best=rs[0].distance;
+  rs=rs.filter((r,i)=>r.distance<=best*2.2&&rs.findIndex(o=>Math.abs(o.distance-r.distance)<Math.max(150,r.distance*.03))===i).slice(0,4);
+  routes=rs.map(summarize); drawRoutes(true); updateEstimate();
+}
+function pickRoute(i){ routeSel=i; drawRoutes(); updateEstimate(); }
+function drawRoutes(fit){
+  if(map){ routeLayers.forEach(l=>map.removeLayer(l)); routeLayers=[];
+    routes.forEach((r,i)=>{ if(i===routeSel) return; routeLayers.push(L.polyline(r.geom,{color:"#777",weight:5,opacity:.55}).on("click",()=>pickRoute(i)).bindTooltip(`Itinéraire ${i+1} : ${r.km.toFixed(1)} km`).addTo(map)); });
+    const r=routes[routeSel];
+    if(r){ routeLayers.push(L.polyline(r.geom,{color:"#1d1d1f",weight:9,opacity:.9}).addTo(map), L.polyline(r.geom,{color:"#f5b800",weight:5}).addTo(map));
+      if(fit) map.fitBounds(routeLayers.at(-1).getBounds(),{padding:[40,40]}); }
+  }
+  if(!routes.length) return;
+  const name=i=>i===0?"🥇 Le plus court":i===routes.length-1?"Le plus long":`Alternative ${i}`;
+  const fd=m=>m<1000?`${Math.round(m/10)*10} m`:`${(m/1000).toFixed(1)} km`;
+  const r=routes[routeSel];
+  $("routes").innerHTML=routes.map((r,i)=>`<div class="rt${i===routeSel?" on":""}" onclick="pickRoute(${i})">
+      <div class="top"><b>${i+1}. ${name(i)}</b><span><b>${r.km.toFixed(1)} km</b> · ${r.min} min</span></div>
+      <div class="muted">Par : ${esc(r.main.slice(0,6).join(" → ")||"—")}</div>
+      ${r.refs.length?`<div>${r.refs.map(x=>`<span class="rref">${esc(x)}</span>`).join("")}</div>`:""}</div>`).join("")+
+    `<details open><summary><b>Étapes de l'itinéraire ${routeSel+1}</b> (${r.steps.length})</summary><ol class="steps">${r.steps.map(s=>`<li>${esc(instr(s))}${s.distance>0&&s.maneuver.type!=="arrive"?` <span class="muted">– ${fd(s.distance)}</span>`:""}</li>`).join("")}</ol></details>
+    <div class="muted">Itinéraires calculés avec OpenStreetMap (OSRM). Numéros de routes : RT = route territoriale, RP = route provinciale, VE = voie express.</div>`;
+}
+const MOD={left:"à gauche",right:"à droite","slight left":"légèrement à gauche","slight right":"légèrement à droite","sharp left":"franchement à gauche","sharp right":"franchement à droite",straight:"tout droit",uturn:"demi-tour"};
+function instr(s){
+  const m=s.maneuver, mod=MOD[m.modifier]||"", road=roadLabel(s), on=road?` sur ${road}`:"";
+  if(m.modifier==="uturn"&&m.type!=="arrive") return `Faire demi-tour${on}`;
+  switch(m.type){
+    case "depart": return `Partir${on}`;
+    case "arrive": return "Arrivée à destination";
+    case "roundabout": case "rotary": case "exit roundabout": case "exit rotary": return `Au rond-point, prendre la ${m.exit||1}${(m.exit||1)===1?"re":"e"} sortie${on}`;
+    case "roundabout turn": return `Au rond-point, tourner ${mod}${on}`;
+    case "merge": return `S'insérer ${mod}${on}`;
+    case "on ramp": return `Prendre la bretelle ${mod}${on}`;
+    case "off ramp": return `Prendre la sortie ${mod}${on}`;
+    case "fork": return `À l'embranchement, rester ${mod}${on}`;
+    case "end of road": return `Au bout de la route, tourner ${mod}${on}`;
+    case "continue": case "new name": return `Continuer ${m.modifier==="straight"?"tout droit":mod}${on}`;
+    default: return m.modifier==="straight"?`Continuer tout droit${on}`:`Tourner ${mod}${on}`;
+  }
+}
+
+// ---------- Chauffeur ----------
+const driverById=id=>DB.drivers.find(d=>d.id===id);
+let curDriver=DB.drivers[0]?.id;
+$("dSelect").onchange=e=>{curDriver=+e.target.value;renderDriver();renderForfait();};
+$("dToggle").onclick=()=>{ if(!ALLOWED.chauffeur()) return; const d=driverById(curDriver); if(d){d.online=!d.online; save();} };
+function renderForfait(){
+  const d=driverById(curDriver); if(!d) return;
+  document.querySelectorAll(".minF").forEach(e=>e.textContent=fmt(DB.tarif.min));
+  const f=d.forfait;
+  $("fChips").innerHTML=DB.tarif.steps.filter(v=>v>=DB.tarif.min).map(v=>`<span class="chip${f.base===v?" on":""}" onclick="$('fBase').value=${v};fPrev()">${v.toLocaleString("fr-FR")}</span>`).join("");
+  $("fBase").min=DB.tarif.min; $("fBase").value=f.base; $("fKm").value=f.km; $("fSup").value=f.sup; fPrev();
+}
+function fPrev(){
+  const b=+$("fBase").value, k=+$("fKm").value||0, s=+$("fSup").value||0;
+  document.querySelectorAll("#fChips .chip").forEach(c=>c.classList.toggle("on",+c.textContent.replace(/\D/g,"")===b));
+  const ex=km=>fmt(Math.max(DB.tarif.min,b)+Math.max(0,km-k)*s);
+  $("fPreview").innerHTML=b<DB.tarif.min?`<b style="color:var(--bad)">Le forfait doit être d'au moins ${fmt(DB.tarif.min)}</b>`:
+    `Exemples : 3 km → <b>${ex(3)}</b> · 10 km → <b>${ex(10)}</b> · 25 km → <b>${ex(25)}</b>`;
+}
+["fBase","fKm","fSup"].forEach(i=>$(i).oninput=fPrev);
+$("fSave").onclick=()=>{
+  if(!ALLOWED.chauffeur()) return;
+  const d=driverById(curDriver), b=+$("fBase").value;
+  if(!(b>=DB.tarif.min)) return toast(`Forfait minimum : ${fmt(DB.tarif.min)}`);
+  d.forfait={base:b,km:Math.max(0,+$("fKm").value||0),sup:Math.max(0,+$("fSup").value||0)}; save(); toast("Forfait enregistré ✔");
+};
+$("dPinBtn").onclick=async()=>{
+  if(session?.role!=="driver") return;
+  const d=driverById(session.id), old=prompt("Code actuel"); if(old===null) return;
+  if(await hashPin(d.id,old.trim())!==d.pinHash) return toast("Code actuel incorrect");
+  const p=await askNewPin("Nouveau code"); if(!p) return;
+  d.pinHash=await hashPin(d.id,p); save(); toast("Code modifié ✔");
+};
+const NEXT={"Acceptée":"En route","En route":"Client à bord","Client à bord":"Terminée"};
+const NEXT_LABEL={"Acceptée":"Je suis en route","En route":"Client à bord","Client à bord":"Terminer la course"};
+function accept(id){
+  if(!ALLOWED.chauffeur()) return;
+  const r=DB.rides.find(r=>r.id===id), d=driverById(curDriver);
+  if(DB.rides.some(x=>x.driver===curDriver&&["Acceptée","En route","Client à bord"].includes(x.status))) return toast("Terminez d'abord votre course en cours");
+  r.status="Acceptée"; r.driver=d.id; if(r.price==null) r.price=price(r.km,d,new Date(r.when)); save(); toast("Course acceptée – "+fmt(r.price));
+}
+function advance(id){ if(!ALLOWED.chauffeur()) return; const r=DB.rides.find(r=>r.id===id); r.status=NEXT[r.status]; if(r.status==="Terminée")r.done=Date.now(); save(); }
+function renderDriver(){
+  if(!session){ ["dCurrent","dPending","dInfo","dSelect","dHello"].forEach(i=>$(i).innerHTML=""); return; } // rien n'est affiché sans connexion
+  if(session?.role==="driver") curDriver=session.id;
+  const me=driverById(curDriver); $("dHello").textContent=session?.role==="driver"&&me?`Bonjour ${me.name}`:"";
+  $("dSelect").innerHTML=DB.drivers.map(d=>`<option value="${d.id}" ${d.id===curDriver?"selected":""}>${d.name}</option>`).join("");
+  const d=driverById(curDriver); if(!d){$("dCurrent").innerHTML=$("dPending").innerHTML="";return;}
+  $("dDot").style.background=d.online?"var(--ok)":"#aaa"; $("dStatus").textContent=d.online?"Disponible":"Hors ligne";
+  $("dInfo").innerHTML=`${VEH[d.type].i} ${d.car} · ${d.plate}<br>📞 ${d.phone}`;
+  const today=new Date().toDateString();
+  $("dEarn").textContent=fmt(DB.rides.filter(r=>r.driver===d.id&&r.status==="Terminée"&&new Date(r.done).toDateString()===today).reduce((s,r)=>s+r.price,0));
+  const cur=DB.rides.filter(r=>r.driver===d.id&&NEXT[r.status]);
+  $("dCurrent").innerHTML=cur.length?cur.map(r=>rideCard(r,`<button class="btn green" onclick="advance(${r.id})">${NEXT_LABEL[r.status]}</button>`)).join(""):`<div class="empty">Aucune course en cours.</div>`;
+  if(!d.online){$("dPending").innerHTML=`<div class="empty">Passez « Disponible » pour recevoir des demandes.</div>`;return;}
+  const pend=DB.rides.filter(r=>r.status==="En attente"&&(r.requested?r.requested===d.id:fits(d,r.veh,r.pax)));
+  $("dPending").innerHTML=pend.length?pend.map(r=>rideCard(r,`${r.requested?'<div style="margin:6px 0"><b>⭐ Le client vous a choisi</b></div>':""}<button class="btn" onclick="accept(${r.id})">Accepter ${r.price==null?"pour "+fmt(price(r.km,d,new Date(r.when))):""}</button>`)).join(""):`<div class="empty">Aucune demande pour le moment.</div>`;
+}
+const placeTags=p=>[p.quartier&&`🏘️ ${esc(p.quartier)}`,p.commune&&!String(p.label).includes(p.commune)&&esc(p.commune)].filter(Boolean).map(x=>`<span class="muted">· ${x}</span>`).join(" ");
+const gmaps=(a,b)=>`https://www.google.com/maps/dir/?api=1${a?`&origin=${a.lat},${a.lng}`:""}&destination=${b.lat},${b.lng}&travelmode=driving`;
+function rideCard(r,actions){
+  return `<div class="ride"><div class="top"><b>#${r.id} · ${fmtP(r.price)}</b><span class="badge ${STATUS_CLASS[r.status]}">${r.status}</span></div>
+    <div>🟢 ${esc(r.from.label)} ${placeTags(r.from)}<br>🔴 ${esc(r.to.label)} ${placeTags(r.to)}</div>
+    ${r.route?`<div class="muted">🛣️ Itinéraire ${r.route.n} (${r.route.min} min) par : ${esc(r.route.main.join(" → "))} ${r.route.refs.map(x=>`<span class="rref">${esc(x)}</span>`).join("")}</div>`:""}
+    <div style="margin:4px 0"><a href="${gmaps(null,r.from)}" target="_blank">🧭 Aller chercher le client</a> · <a href="${gmaps(r.from,r.to)}" target="_blank">🗺️ Trajet Google Maps</a></div>
+    <div class="muted">${r.now?"Immédiat":new Date(r.when).toLocaleString("fr-FR")} · ${r.km} km · ${r.pax} pers. · ${r.pay} · ${VEH[r.veh].n}</div>
+    <div class="muted">👤 ${r.name} · 📞 ${r.phone}${r.note?` · 📝 ${r.note}`:""}</div>${actions}</div>`;
+}
+
+// ---------- Dispatch / Admin ----------
+$("fStatus").onchange=renderAdmin;
+$("nDType").innerHTML=Object.entries(VEH).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join("");
+$("addDriver").onclick=async()=>{
+  if(!ALLOWED.admin()) return;
+  const n=$("nDName").value.trim(), pin=$("nDPin").value.trim(); if(!n) return toast("Nom requis");
+  if(!digits($("nDPhone").value)) return toast("Téléphone requis (il sert d'identifiant de connexion)");
+  if(DB.drivers.some(d=>digits(d.phone)===digits($("nDPhone").value))) return toast("Ce téléphone est déjà utilisé par un chauffeur");
+  if(!/^\d{4,6}$/.test(pin)) return toast("Code d'accès : 4 à 6 chiffres");
+  const id=Math.max(0,...DB.drivers.map(d=>d.id))+1;
+  DB.drivers.push({id,pinHash:await hashPin(id,pin),name:n,phone:$("nDPhone").value,car:$("nDCar").value,plate:$("nDPlate").value,type:$("nDType").value,online:false,forfait:{base:DB.tarif.min,km:5,sup:150}});
+  ["nDName","nDPhone","nDCar","nDPlate","nDPin"].forEach(i=>$(i).value=""); save(); toast("Chauffeur ajouté – communiquez-lui son code");
+};
+async function setDriverPin(id){
+  if(!ALLOWED.admin()) return; const d=driverById(id);
+  const p=await askNewPin(`Nouveau code d'accès pour ${d.name}`); if(!p) return;
+  d.pinHash=await hashPin(id,p); save(); toast("Code défini – communiquez-le au chauffeur");
+}
+function revokeDriver(id){ if(!ALLOWED.admin()) return; const d=driverById(id); if(confirm(`Bloquer l'accès de ${d.name} ?`)){ d.pinHash=null; d.online=false; save(); } }
+$("adSave").onclick=async()=>{
+  if(!ALLOWED.admin()) return;
+  if(await hashPin("admin",$("adOld").value)!==DB.adminHash) return toast("Code dispatch actuel incorrect");
+  const n=$("adNew").value; if(n.length<6) return toast("Le nouveau code doit faire au moins 6 caractères");
+  DB.adminHash=await hashPin("admin",n); DB.adminDefault=false; $("adOld").value=$("adNew").value=""; save(); toast("Code dispatch modifié ✔");
+};
+function removeDriver(id){ if(!ALLOWED.admin()) return; if(confirm("Supprimer ce chauffeur ?")){DB.drivers=DB.drivers.filter(d=>d.id!==id); save();} }
+function assign(id,did){ if(!ALLOWED.admin()) return; const r=DB.rides.find(r=>r.id===id); r.driver=did?+did:null; r.status=did?"Acceptée":"En attente";
+  if(did){ r.requested=+did; r.price=price(r.km,driverById(+did),new Date(r.when)); } else { r.requested=null; r.price=null; } save(); }
+function adminCancel(id){ const r=DB.rides.find(r=>r.id===id); if(confirm("Annuler la course #"+id+" ?")){r.status="Annulée";save();} }
+$("saveTarif").onclick=()=>{
+  const m=+$("tMin").value; if(!(m>=1000)) return toast("Le forfait minimum ne peut pas être inférieur à 1 000 XPF");
+  const steps=$("tSteps").value.split(",").map(x=>+x.replace(/\s/g,"")).filter(x=>x>=m).sort((a,b)=>a-b);
+  DB.tarif={min:m,night:Math.max(0,+$("tNight").value||0),steps:[...new Set([m,...steps])]};
+  DB.drivers.forEach(d=>{ if(d.forfait.base<m) d.forfait.base=m; });
+  save(); toast("Règles enregistrées");
+};
+$("resetAll").onclick=()=>{ if(!ALLOWED.admin()) return; if(confirm("Effacer toutes les réservations et chauffeurs ?")){DB=DEFAULT();curDriver=DB.drivers[0].id;save();renderForfait();} };
+function renderAdmin(){
+  if(session?.role!=="admin"){ ["aRides","aDrivers"].forEach(i=>$(i).innerHTML=""); return; }
+  const R=DB.rides;
+  $("stWait").textContent=R.filter(r=>r.status==="En attente").length;
+  $("stRun").textContent=R.filter(r=>NEXT[r.status]).length;
+  $("stDone").textContent=R.filter(r=>r.status==="Terminée").length;
+  $("stCA").textContent=fmt(R.filter(r=>r.status==="Terminée").reduce((s,r)=>s+r.price,0));
+  const f=$("fStatus").value, list=R.filter(r=>!f||r.status===f);
+  $("aRides").innerHTML=list.length?list.map(r=>{
+    const editable=!["Terminée","Annulée"].includes(r.status);
+    return `<tr><td>${r.id}</td><td>${r.name}<div class="muted">${r.phone}</div></td>
+    <td>${esc(r.from.label)}${r.from.quartier?` <span class="muted">(${esc(r.from.quartier)})</span>`:""}<div class="muted">→ ${esc(r.to.label)}${r.to.quartier?` (${esc(r.to.quartier)})`:""}</div></td>
+    <td>${r.now?"Immédiat":new Date(r.when).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}</td>
+    <td>${fmtP(r.price)}<div class="muted">${VEH[r.veh].n}</div></td>
+    <td><span class="badge ${STATUS_CLASS[r.status]}">${r.status}</span></td>
+    <td>${editable?`<select onchange="assign(${r.id},this.value)" style="padding:4px;font-size:13px"><option value="">—</option>${DB.drivers.map(d=>`<option value="${d.id}" ${r.driver===d.id?"selected":""}>${d.name}${d.online?"":" (hors ligne)"}</option>`).join("")}</select>`:(r.driver?driverById(r.driver)?.name||"":"—")}</td>
+    <td>${editable?`<button class="btn sm red" onclick="adminCancel(${r.id})">✕</button>`:""}</td></tr>`;
+  }).join(""):`<tr><td colspan="8" class="empty">Aucune réservation.</td></tr>`;
+  $("aDrivers").innerHTML=DB.drivers.map(d=>`<tr><td>${d.name}<div class="muted">${d.phone}</div></td><td>${VEH[d.type].i} ${d.car}<div class="muted">${d.plate}</div></td>
+    <td><b>${fmt(d.forfait.base)}</b><div class="muted">${d.forfait.km} km inclus${d.forfait.sup?` · ${d.forfait.sup}/km`:" · prix fixe"}</div></td>
+    <td><span class="dot" style="background:${d.online?"var(--ok)":"#aaa"}"></span> ${d.online?"Dispo":"Hors ligne"}</td>
+    <td>${d.pinHash?"✅ Code défini":"⛔ Bloqué"}<div><button class="btn sm ghost" onclick="setDriverPin(${d.id})">🔑 Code</button>${d.pinHash?`<button class="btn sm ghost" onclick="revokeDriver(${d.id})">⛔</button>`:""}</div></td>
+    <td><button class="btn sm ghost" onclick="removeDriver(${d.id})">🗑</button></td></tr>`).join("");
+  $("adminWarn").classList.toggle("hidden",!DB.adminDefault);
+  const t=DB.tarif; $("tMin").value=t.min; $("tNight").value=t.night; $("tSteps").value=t.steps.join(", ");
+}
+
+function renderAll(){ applyAccess(); renderMyRides(); renderDriver(); renderAdmin(); updateEstimate(); }
+// Synchronisation entre onglets ouverts (client / chauffeur / dispatch dans plusieurs fenêtres)
+window.addEventListener("storage",e=>{ if(e.key==="taxis1000"){DB=JSON.parse(e.newValue)||DEFAULT();migrate();renderAll();} });
+
+$("cName").value=DB.me.name; $("cPhone").value=DB.me.phone; initMap(); renderAll(); renderForfait();
+</script>
+</body>
+</html>
