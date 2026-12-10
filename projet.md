@@ -3,7 +3,7 @@
 Prototype d'application de réservation de taxis, sur le modèle d'Uber, pour la Nouvelle-Calédonie.
 Tout tient dans un seul fichier : **`index.html`**. Pour l'utiliser, il suffit de l'ouvrir dans un navigateur, sans installation.
 
-> **État actuel : prototype de démonstration.** Les données sont enregistrées dans le navigateur (localStorage). Elles ne sont donc pas partagées entre les téléphones des clients et ceux des chauffeurs. Voir la section « Prochaines étapes ».
+> **État actuel : branchée sur Supabase.** Comptes (e-mail et mot de passe), courses et chauffeurs sont enregistrés sur le serveur et partagés en temps réel entre clients, chauffeurs et dispatch. Le script de la base est dans `supabase/schema.sql`.
 
 ---
 
@@ -31,23 +31,23 @@ Tout tient dans un seul fichier : **`index.html`**. Pour l'utiliser, il suffit d
 - Lien « Voir le trajet sur Google Maps ».
 - Suivi des courses (statut, chauffeur, véhicule, plaque, téléphone) et annulation.
 
-### 🚖 Chauffeur (réservé aux chauffeurs, connexion par téléphone et code)
+### 🚖 Chauffeur (réservé aux comptes nommés chauffeur par le dispatch)
 - Statut Disponible / Hors ligne.
 - Liste des demandes compatibles avec son véhicule. Une demande où le client l'a choisi est marquée ⭐.
 - Étapes d'une course : Acceptée → En route → Client à bord → Terminée.
 - Liens Google Maps : « Aller chercher le client » et « Trajet ».
 - Gains du jour.
 - **Choix de son forfait** (voir section 3).
-- Changement de son code d'accès.
+- Envoi de sa position GPS (toutes les 30 s au plus) quand il est disponible.
+- Changement de son mot de passe.
 
-### 📋 Dispatch (réservé au gestionnaire, code dispatch)
+### 📋 Dispatch (réservé aux comptes admin)
 - Statistiques : courses en attente, en cours, terminées, chiffre d'affaires.
 - Liste de toutes les réservations : filtre par statut, attribution manuelle d'un chauffeur, annulation.
 - Gestion des chauffeurs :
-  - ajout (le téléphone et le code d'accès sont obligatoires) et suppression ;
-  - nouveau code d'accès et blocage de l'accès.
-- Règles de tarification communes : forfait minimum, forfaits proposés, majoration nuit et dimanche.
-- Changement du code dispatch.
+  - nomination d'un compte existant comme chauffeur (par son e-mail), retrait ;
+  - blocage / déblocage, abonnement prolongé de 30 jours.
+- Règles communes : forfait minimum, forfaits proposés, majoration nuit et dimanche, abonnement chauffeur obligatoire ou non, prix de l'abonnement, commission.
 - Accès en lecture à l'espace de chaque chauffeur, pour la supervision.
 
 ---
@@ -96,23 +96,25 @@ Le prix est arrondi à 10 XPF.
 
 ## 4. Accès et sécurité
 
-- Le client ne voit que l'onglet **Client** et un bouton « 🔒 Espace pro ».
-- Connexion chauffeur : **téléphone et code** de 4 à 6 chiffres. Connexion dispatch : **code dispatch**.
-- Les codes sont stockés chiffrés (SHA-256).
-- Après 5 erreurs, la connexion est bloquée 5 minutes.
-- Un chauffeur ne voit que son propre espace.
+- Comptes Supabase : e-mail et mot de passe, mot de passe oublié par e-mail, suppression de son compte.
+- Trois rôles enregistrés sur le serveur : **client** (par défaut), **driver**, **admin**.
+- Les règles d'accès (RLS) sont appliquées **par la base de données**, pas seulement par l'écran :
+  - un client ne voit que ses propres courses ;
+  - un chauffeur ne voit que les demandes compatibles et ses courses ; il ne peut pas changer son statut actif ni son abonnement ;
+  - le prix est recalculé par le serveur (forfait du chauffeur, majoration nuit/dimanche à l'heure de Nouméa) ;
+  - accepter, avancer, annuler et attribuer une course passent par des fonctions serveur contrôlées.
+- La clé « publishable » est dans l'application (c'est prévu pour). La clé secrète (`service_role`) ne doit **jamais** y figurer.
 
-### Codes de démonstration (à changer)
+### Mise en route
 
-| Accès | Téléphone | Code |
-|---|---|---|
-| Dispatch | — | 1000 |
-| Jean-Marc T. | 77 11 22 | 1111 |
-| Sylvie W. | 78 33 44 | 2222 |
-| Kevin N. | 79 55 66 | 3333 |
-| Marie-Claire K. | 76 77 88 | 4444 |
-
-> ⚠️ Cette protection évite les erreurs d'accès, mais une personne qui s'y connaît peut la contourner : toutes les données sont dans le navigateur. Une vraie sécurité demande un serveur (voir section 6).
+1. Créer son compte dans l'application (onglet Client → Créer un compte).
+2. Dans Supabase → SQL Editor, se nommer admin :
+   ```sql
+   update public.profiles set role='admin'
+   where id=(select id from auth.users where email='VOTRE-EMAIL');
+   ```
+3. Chaque chauffeur crée son compte, puis le dispatch le nomme chauffeur (onglet Dispatch → Chauffeurs, avec son e-mail).
+4. Pour les tests : Supabase → Authentication → Sign In / Providers → Email → désactiver « Confirm email ». En production : le réactiver et configurer un SMTP (le service d'e-mail intégré de Supabase est limité à quelques messages par heure).
 
 ---
 
@@ -121,10 +123,11 @@ Le prix est arrondi à 10 XPF.
 ```
 Taxi 1000/
 ├── index.html   ← l'application complète (HTML, CSS, JavaScript)
+├── supabase/schema.sql ← le script de la base (tables, règles, fonctions)
 └── projet.md    ← ce document
 ```
 
-Bibliothèque utilisée : [Leaflet 1.9.4](https://leafletjs.com), chargée depuis unpkg.com.
+Bibliothèques : [Leaflet 1.9.4](https://leafletjs.com) (unpkg.com) et [supabase-js 2.119.2](https://supabase.com/docs/reference/javascript) (jsdelivr).
 
 ---
 
@@ -132,9 +135,9 @@ Bibliothèque utilisée : [Leaflet 1.9.4](https://leafletjs.com), chargée depui
 
 | # | Étape | Pourquoi |
 |---|---|---|
-| 1 | **Serveur et base de données partagée** (par ex. Supabase ou Firebase) | Partager les courses en temps réel entre clients, chauffeurs et dispatch |
-| 2 | **Comptes et connexion sécurisée côté serveur** | Vraie protection des espaces chauffeur et dispatch |
-| 3 | **Position GPS des chauffeurs en temps réel** et notifications | Suivi du taxi par le client, alerte de nouvelle course pour le chauffeur |
+| 1 | ✅ Base partagée Supabase, comptes, règles côté serveur, temps réel | Fait |
+| 2 | **Hébergement** (GitHub Pages, Netlify…) | Les cartes et la recherche d'adresses ont besoin d'une vraie adresse web |
+| 3 | **Suivi du taxi sur la carte du client** et notifications push | La position GPS est déjà envoyée ; reste à l'afficher et à alerter le chauffeur |
 | 4 | **Serveur d'itinéraires à nous** (OSRM avec les données OpenStreetMap de la Nouvelle-Calédonie) | Le serveur OSRM de démonstration n'est pas autorisé pour un usage commercial |
 | 5 | **Paiement en ligne** en XPF | Paiement par carte dans l'application |
 | 6 | **Application mobile** (PWA, puis Android/iOS) | Installation sur téléphone |
