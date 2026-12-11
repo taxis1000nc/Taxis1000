@@ -22,7 +22,7 @@ Tout tient dans un seul fichier : **`index.html`**.
   - par un clic sur un numéro de maison ;
   - avec le bouton **◎ Ma position** (GPS).
 - Sous chaque adresse s'affichent : **n° de maison, rue, quartier, commune, n° de route** (RT, RP, VE…).
-- Choix du véhicule : Berline (4 pl.), SUV (4 pl.), Van (7 pl.), PMR (4 pl.). Un chauffeur en SUV ou en Van reçoit aussi les demandes « Berline ».
+- Choix du véhicule : Berline (4 pl.), SUV (5 pl.), Van (7 pl.), PMR (4 pl.). Un chauffeur en SUV ou en Van reçoit aussi les demandes « Berline ».
 - Nombre de passagers et mode de paiement (espèces, carte, compte entreprise).
 - Réservation **immédiate ou programmée** (date et heure).
 - **Itinéraires du plus court au plus long**, jusqu'à 4. Pour chacun :
